@@ -1,0 +1,24 @@
+// Node test of the model engine: node tests/test-engine.js
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const src=['engine.js','analysis.js'].map(f=>fs.readFileSync(path.join(__dirname,'..','js',f),'utf8')).join('\n');
+const M=new Function(src+';return{DEF,buildP,analyze,validate,interpret,checks,sim,Kstar,H,micAt,resist,stoch,IN};')();
+let n=0;const ok=(c,m)=>{assert(c,m);n++;console.log('PASS',m);};
+const P=M.buildP(M.DEF),r=M.analyze(P);
+M.checks(P).forEach(c=>ok(c[1],c[0]));
+ok(Math.abs(r.Ks-0.6739)<1e-9,'K* equals 0.6739 /h (reference figures)');
+ok(Math.abs(r.pe-0.555)<0.005&&Math.abs(r.tpe-5.8)<0.1,'peak engagement 0.555 near 5.8 h');
+ok(Math.abs(Math.exp(P.phi*r.pe)-2.16)<0.02,'peak potency factor 2.16');
+ok(Math.abs(r.pK-1.035)<0.01&&Math.abs(r.tpK-4.7)<0.1,'peak hazard 1.03 near 4.7 h');
+ok(Math.abs(P.CA*Math.pow(r.Ks/(P.kA-r.Ks),1/P.hA)-P.mic)<1e-9,'entered MIC is recovered from the derived CA (Eq. 13)');
+ok(Math.abs(M.micAt(P,20,r.Ks)/r.mic0-0.16)<0.005,'dose-sparing plateau 0.16');
+ok(Math.abs(r.ts-5.1602)<1e-3,'t* = 5.16 h');
+const R0=M.sim(P,0,1);let d=0;for(let i=0;i<=r.n;i+=50)d=Math.max(d,Math.abs(R0.S[i]-r.Z.S[i]));ok(d===0,'null run is reproducible');
+const Pz=Object.assign({},P,{x0:0}),rz=M.analyze(Pz);ok(Math.max(...rz.ek)<1e-9,'no EGCG gives zero excess kill');
+const t1=M.analyze(Object.assign({},P,{tau:1})),t2=M.analyze(Object.assign({},P,{tau:6}));ok(t1.T2<t2.T2||isNaN(t2.T2),'2-log time grows with tau (Prop. 8 direction)');
+ok(M.validate(M.DEF).length===0&&M.validate(Object.assign({},M.DEF,{a0:-1})).length>0&&M.validate(Object.assign({},M.DEF,{kA:0.5})).length>0,'input validation (including killing rate below K*)');
+ok(r.interpret===undefined&&M.interpret(r).length>=8,'interpretation text produced');
+ok(r.table.length===10&&r.doses.length===5&&r.delay.length===9,'tables and series produced');
+let bad=0;[r.R,r.Z].forEach(Q=>['S','P','e','K'].forEach(k=>Q[k].forEach(v=>{if(!Number.isFinite(v))bad++;})));ok(bad===0,'no non-finite values');
+const neg=M.analyze(M.buildP(Object.assign({},M.DEF,{tb:-2})));ok(neg.P.tX===2&&neg.P.tA===0&&neg.interpret===undefined&&M.interpret(neg).length>=8,'negative delay (antibiotic first) runs');
+const u=M.analyze(M.buildP(Object.assign({},M.DEF,{nameA:'oxacillin',nameX:'EGCG',tb:1.5,x0:12.5,a0:7})));ok(M.interpret(u).map(x=>x[1]).join(' ').includes('EGCG')&&M.interpret(u).map(x=>x[1]).join(' ').includes('oxacillin'),'interpretation uses the names the user typed');
+console.log('\nAll '+n+' engine tests passed.');

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SYNERGY Simulator v3: antibiotic and plant-extract interactions</title>
+<link rel="stylesheet" href="css/style.css">
+</head><body>
+<header class="top"><div class="wrap bar">
+ <div class="brand"><b>SYNERGY</b><span>Simulator</span><em>v3</em></div>
+ <nav id="nav"><a href="#about" data-t="about">About</a><a href="#estimate" data-t="estimate">Estimate</a><a href="#design" data-t="design">Design</a><a href="#simulator" data-t="simulator">Simulator</a><a href="#model" data-t="model">Model</a><a href="#limits" data-t="limits">Limitations</a><a href="#reference" data-t="reference">Reference</a></nav>
+</div></header>
+
+<main class="wrap">
+<section id="about" class="tab">
+ <h1>Model antibiotic and plant-extract combinations over time</h1>
+ <p class="lead">SYNERGY is a stochastic nonlinear dynamical framework for antibiotic–phytochemical interactions. This website runs the model in your browser: you enter the design of an experiment, and it returns the predicted bacterial trajectory, the strength and timing of the interaction, and a plain-language interpretation.</p>
+ <p><a class="btn" href="#simulator">Open the simulator</a></p>
+ <div class="grid2">
+  <div class="box"><h2>What it solves</h2><ul>
+   <li>It describes <b>how strongly</b> (potency and efficacy) and <b>how quickly</b> (kinetics) a plant preparation changes antibiotic activity, in one model.</li>
+   <li>It keeps the <b>exposure history</b>: delayed onset, pre-exposure and wash-out of the preparation are part of the model.</li>
+   <li>It works when the plant preparation has <b>no measurable MIC</b> of its own, where the fractional inhibitory concentration index is only partly identified.</li>
+   <li>It links the interaction to <b>resistance emergence</b> and to the <b>timing</b> of the antibiotic after the preparation.</li>
+  </ul></div>
+  <div class="box"><h2>The gap it addresses</h2>
+   <p>Checkerboard indices (FICI), Loewe and Bliss reference models, the combination index, ZIP and MuSyC summarise equilibrium or single-time response surfaces. Within SYNERGY, an equilibrium surface carries no information about the kinetic parameter (Proposition 7), and the time at which an interaction is read can change its classification (Proposition 8). SYNERGY adds the time dimension without discarding the classical quantities: the FICI, the 2-log criterion and the MIC shift are obtained as reduced descriptions of the model.</p></div>
+ </div>
+ <h2>How the website works</h2>
+ <div class="flow"><div>1. Enter basic values<small>strain, antibiotic MIC, half-lives, inoculum</small></div><i>→</i><div>2. Estimate<small>potency, efficacy, onset time and half-engagement concentration from your counts</small></div><i>→</i><div>3. Design<small>conditions, times and replicates for the next experiment</small></div><i>→</i><div>4. Simulate and download<small>trajectories, interpretation, CSV, DOCX or PDF</small></div></div>
+ <h2>Major features</h2>
+ <div class="grid3">
+  <div class="box"><h3>Three interaction axes</h3><p>Potency (how much the antibiotic acts as if it were more concentrated), efficacy (how much the maximal killing rate rises) and kinetics (how long the interaction takes to develop).</p></div>
+  <div class="box"><h3>Critical hazard K*</h3><p>The model MIC corresponds to a critical loss hazard. Crossing it changes the long-term fate of the population, not only its size (Theorem 1).</p></div>
+  <div class="box"><h3>Tolerant subpopulation</h3><p>Replicating and tolerant cells are tracked separately, which reproduces the two-phase kill curves described for phenotypic switching.</p></div>
+  <div class="box"><h3>Excess kill</h3><p>The extra killing is measured against an explicit no-interaction reference, not only against a fixed 2-log cut-off.</p></div>
+  <div class="box"><h3>Estimation from your data</h3><p>Potency, efficacy, onset time and half-engagement concentration are estimated from time-kill counts and optional checkerboard MICs, with intervals and identifiability checks that follow Proposition 12.</p></div>
+  <div class="box"><h3>Design guidance</h3><p>A preparation dose series, a delay scan, the dose-sparing curve, and the optimal delay after the preparation dose in the linear regime.</p></div>
+  <div class="box"><h3>Resistance functional</h3><p>Expected number of resistant lineages that establish, computed from exact lineage survival under the time-varying exposure.</p></div>
+ </div>
+ <p class="sm">Authors: Shubhang Jha<sup>1</sup>, Rachana Yadav<sup>1</sup>, Sandeep Kumar<sup>2</sup>, Rachit Chaudhary<sup>3</sup>, Deepa Khare<sup>1,*</sup>. <sup>1</sup>Department of Biotechnology, Bennett University, Greater Noida, India; <sup>2</sup>Department of Basic Sciences (Physics), Manav Rachana University, Faridabad, India; <sup>3</sup>School of Astronautics, Northwestern Polytechnical University, Xi’an, China. *Corresponding author: Deepa Khare. Model reference: SYNERGY: a stochastic nonlinear dynamical framework for antibiotic–phytochemical interactions (manuscript).</p>
+</section>
+
+<section id="estimate" class="tab">
+ <h1>Estimate the interaction from your data</h1>
+ <p class="lead">Enter basic values and your own measurements. The model is fitted to your counts to estimate the four interaction parameters that the Simulator otherwise asks you to supply: potency, efficacy, onset time and half-engagement concentration. You get confidence intervals and a statement of what your data can and cannot identify.</p>
+ <div class="box"><h3>What you need</h3><ul>
+  <li>Time-kill counts (CFU/mL) for a growth control, the antibiotic alone, and combinations at <b>two or more antibiotic concentrations</b>: in the model, potency and efficacy can be separated only with at least two antibiotic concentrations (Proposition 12). A preparation-alone control checks the assumption that the preparation is inactive on its own.</li>
+  <li>Optional checkerboard MICs with the preparation. They give a screening estimate of potency and half-engagement concentration, but carry no information about kinetics, because equilibrium data are blind to the onset time (Proposition 7).</li>
+  <li>The basic values below, which are taken as known: growth rate, antibiotic MIC alone, maximal killing rate, half-lives and inoculum. Optionally the growth and killing rates can be re-estimated from your control curves.</li></ul></div>
+ <div class="panel"><h2>1. Basic values</h2><div id="e-basic" class="grid3"></div>
+  <details><summary>More basic values (curve shapes, tolerant subpopulation, well volume)</summary><div id="e-adv" class="grid3"></div></details>
+  <div class="grid3"><div class="f"><label for="e-DL">Detection limit <span class="u">(CFU/mL)</span></label><input id="e-DL" type="number" step="any" value="10"><small>Counts written as &lt;value, 0 or nd are treated as below this limit.</small></div>
+   <div class="f"><label for="e-thr">Potency threshold of interest <span class="u">(fold)</span></label><input id="e-thr" type="number" step="any" value="2"><small>The potency interval is compared with this prespecified value, for example a two-fold MIC reduction.</small></div>
+   <div class="f"><label><input id="e-free0" type="checkbox"> Also estimate growth rate and killing rate</label><small>Uses the control curves; needs a growth control and an antibiotic-alone condition.</small></div></div></div>
+ <div class="panel"><h2>2. Checkerboard MICs (optional)</h2><p class="sm">One line per preparation concentration: preparation (mg/L), antibiotic MIC in its presence (mg/L). The MIC of the antibiotic alone is the one entered above. At least three concentrations are needed.</p>
+  <textarea id="e-cb" rows="5" placeholder="1, 3.0&#10;5, 1.9&#10;20, 0.95"></textarea></div>
+ <div class="panel"><h2>3. Time-kill counts</h2><p><button class="btn s" id="e-add">Add condition</button> <button class="btn s" id="e-ex">Load synthetic example</button> <button class="btn s" id="e-clear">Clear all</button> <button class="btn s" id="e-expdata">Download data as CSV</button></p>
+  <div id="conds"></div>
+  <details><summary>Paste a long-format CSV instead</summary><p class="sm">Columns: condition, antibiotic mg/L, preparation mg/L, delay h, time h, CFU/mL (one row per count).</p><textarea id="e-import" rows="5"></textarea><p><button class="btn s" id="e-imp">Import</button></p></details></div>
+ <p><button class="btn" id="e-go">Estimate parameters</button> <span id="e-msg" class="sm"></span></p><div id="e-err" class="err"></div>
+ <div id="e-out" hidden>
+  <h2>Estimates</h2><div class="scroll" id="e-table"></div><div id="e-cbres"></div>
+  <p><button class="btn" id="e-apply">Use these estimates in the Simulator and Design tabs</button> <button class="btn s" id="e-usecb">Use checkerboard screening values instead</button> <button class="btn s" id="e-csv">Download CSV</button> <button class="btn s" id="e-docx">Download DOCX report</button> <button class="btn s" id="e-pdf">Download PDF report</button></p>
+  <h2>What this means</h2><div id="e-interp" class="interp"></div>
+  <h2>Graphs</h2><div class="charts" id="e-charts"></div>
+  <h2>Fit by condition</h2><div class="scroll" id="e-fitcond"></div></div>
+</section>
+
+<section id="design" class="tab">
+ <h1>Design the experiment</h1>
+ <p class="lead">From the current parameter values, the model works out which time-kill conditions and sampling times would estimate potency, efficacy, onset time and half-engagement concentration most precisely, and how many replicates are needed. Use values from your estimates, a checkerboard screen or your own expectation.</p>
+ <div class="panel"><h2>Planning values</h2><div id="d-plan" class="grid3"></div><p class="sm">Growth rate, MIC, killing rate, antibiotic half-life and inoculum come from the Estimate tab. Changes made here are shared with the Estimate and Simulator tabs.</p>
+  <div class="grid3"><div class="f"><label for="d-sd">Measurement SD of log10 counts</label><input id="d-sd" type="number" step="any" value="0.3"><small>Standard deviation among replicate counts in your hands; this default is only a starting guess.</small></div>
+   <div class="f"><label for="d-reps">Replicates per time point</label><input id="d-reps" type="number" step="1" value="3"><small>Used for the predicted precision.</small></div></div>
+  <p><button class="btn s" id="d-useest">Use estimates from the Estimate tab</button> <button class="btn" id="d-go">Design the experiment</button> <span id="d-msg" class="sm"></span></p><div id="d-err" class="err"></div></div>
+ <div id="d-out" hidden>
+  <h2>Recommended combination conditions</h2><div class="scroll" id="d-conds"></div><h2>Controls</h2><div class="scroll" id="d-ctrl"></div><p id="d-times"></p>
+  <h2>Expected precision</h2><div class="scroll" id="d-prec"></div>
+  <p><button class="btn s" id="d-csv">Download CSV</button> <button class="btn s" id="d-docx">Download DOCX report</button> <button class="btn s" id="d-pdf">Download PDF report</button></p>
+  <h2>What this means</h2><div id="d-interp" class="interp"></div>
+  <h2>Graph</h2><div class="charts"><figure><canvas id="dcv-des"></canvas><figcaption><b>Predicted trajectories and recommended sampling times.</b> Model-predicted trajectories at the assumed values for the recommended conditions and the controls; points mark the recommended sampling times.</figcaption></figure></div></div>
+</section>
+
+<section id="simulator" class="tab">
+ <h1>Simulator</h1>
+ <p class="sm">Enter your own values. Only the parameters that define an experiment are shown; everything else is under Advanced. Results, graphs and interpretation update automatically and are built from your inputs. The values loaded at the start are demonstration values.</p>
+ <p><button class="btn s" id="p-ref">Load demo values (reference simulation)</button></p>
+ <div class="panel"><div id="fields"></div>
+  <details><summary>Advanced: curve shapes, tolerance, resistance, labels and output</summary><div id="adv"></div></details>
+  <div id="err" class="err"></div>
+  <p><button class="btn" id="go">Run simulation</button> <button class="btn s" id="b-csv">Download CSV</button> <button class="btn s" id="b-docx">Download DOCX report</button> <button class="btn s" id="b-pdf">Download PDF report</button> <span id="msg" class="sm"></span></p></div>
+ <div id="out" hidden>
+  <h2>Key readouts</h2><div class="cards" id="cards"></div>
+  <h2>What this means for the trajectory</h2><div id="interp" class="interp"></div>
+  <h2>Graphs</h2><div class="charts" id="charts"></div>
+  <h2>Values at the sampling times</h2><div class="scroll" id="t-samp"></div>
+  <h2>Design series</h2><div class="grid2"><div class="scroll" id="t-egcg"></div><div class="scroll" id="t-delay"></div></div>
+ </div>
+</section>
+
+<section id="model" class="tab">
+ <h1>The model</h1>
+ <p class="lead">The structure below is the SYNERGY state-space model of the manuscript, in the two-agent form used here (antibiotic A and plant preparation X, with X inactive on its own).</p>
+ <svg viewBox="0 0 760 520" role="img" aria-label="Model flowchart" class="svg">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0b5d57"/></marker></defs>
+  <g font-family="Arial" font-size="13" fill="#1f2937" text-anchor="middle" stroke="#0b5d57" stroke-width="1.4">
+   <g fill="#e6f3f1"><rect x="40" y="10" width="300" height="46" rx="6"/><rect x="420" y="10" width="300" height="46" rx="6"/><rect x="40" y="100" width="300" height="46" rx="6"/><rect x="420" y="100" width="300" height="46" rx="6"/><rect x="40" y="200" width="300" height="56" rx="6"/><rect x="420" y="200" width="300" height="56" rx="6"/><rect x="230" y="300" width="300" height="56" rx="6"/><rect x="40" y="400" width="300" height="56" rx="6"/><rect x="420" y="400" width="300" height="56" rx="6"/></g>
+   <g stroke="none"><text x="190" y="30">Antibiotic dose and time</text><text x="190" y="46" font-size="11">decay rate λa</text><text x="570" y="30">Plant preparation dose and time</text><text x="570" y="46" font-size="11">decay rate λx</text>
+   <text x="190" y="120">Antibiotic concentration a(t)</text><text x="190" y="136" font-size="11">first-order decay (Eq. 8)</text><text x="570" y="120">Preparation concentration x(t)</text><text x="570" y="136" font-size="11">first-order decay (Eq. 8)</text>
+   <text x="190" y="224">Potency factor Φ = exp(φ e)</text><text x="190" y="242" font-size="11">potency axis φ (Eqs. 10–11)</text><text x="570" y="224">Engagement e(t), with memory</text><text x="570" y="242" font-size="11">τ de/dt = H(x) − e; kinetic axis τ (Eq. 9)</text>
+   <text x="380" y="324">Loss hazard K = K0 [1 + (θ − 1) e oA]</text><text x="380" y="342" font-size="11">efficacy axis θ (Eq. 12); compared with K*</text>
+   <text x="190" y="424">Replicating cells S and tolerant cells P</text><text x="190" y="442" font-size="11">σ, ρ, ζ (Eq. 3)</text><text x="570" y="424">Resistant lineages</text><text x="570" y="442" font-size="11">birth–death survival (Eqs. 28–29)</text></g></g>
+  <g stroke="#0b5d57" stroke-width="1.6" fill="none" marker-end="url(#ar)"><path d="M190 56V100"/><path d="M570 56V100"/><path d="M570 146V200"/><path d="M190 146V200"/><path d="M420 228H340"/><path d="M190 256L300 300"/><path d="M570 256L460 300"/><path d="M330 356L190 400"/><path d="M430 356L570 400"/><path d="M340 428H420"/></g>
+ </svg>
+ <p class="sm">Outputs: population trajectories, excess kill, critical-hazard comparison, MIC shift, optimal delay, resistance functional.</p>
+ <h2>Key equations</h2>
+ <div class="eq">dS/dt = [g(N) − K − σ] S + ρ P &nbsp;&nbsp; dP/dt = σ S − (ρ + ζ K) P &nbsp;&nbsp; g(N) = g₀ (1 − N/Kc)₊ &nbsp;(Eq. 3)<br>
+ τ de/dt = H(x; Cₑ, hₑ) − e &nbsp;(Eq. 9) &nbsp;&nbsp; Φ = exp(φ e) &nbsp;(Eq. 10) &nbsp;&nbsp; oA = H(aΦ; CA, hA) &nbsp;(Eq. 11)<br>
+ K = κA oA [1 + (θ − 1) e oA] &nbsp;(Eq. 12 with X inactive alone) &nbsp;&nbsp; H(u; C, h) = uʰ / (Cʰ + uʰ)<br>
+ K* = [−b + √(b² + 4 ζ g₀ ρ)] / (2ζ), b = ρ + ζσ − ζ g₀ &nbsp;(Eq. 6) &nbsp;&nbsp; MIC_A(0) = CA [K*/(κA − K*)]^(1/hA) &nbsp;(Eq. 13)<br>
+ Excess kill EK(t) = ln N_null(t) − ln N_obs(t) &nbsp;(Eq. 15) &nbsp;&nbsp; optimal delay (linear regime) t* = τ ln(λx τ)/(λx τ − 1) &nbsp;(Eq. 34)</div>
+ <h2>How the interaction parameters are estimated</h2>
+ <p>Observed log10 counts are modelled as the mean-field prediction plus independent Gaussian errors, the large-count limit of the observation model (Eq. 25, Proposition 12). Potency φ, efficacy θ, onset time τ and half-engagement concentration Cₑ are found by least squares (the maximum-likelihood estimate under that model), starting from several initial values. Intervals are Wald intervals from the Fisher information (Eq. 27); a parameter is reported as not identifiable when the information matrix is singular in its direction, as the manuscript shows happens for τ and Cₑ at the null and for potency versus efficacy with a single antibiotic concentration. Checkerboard MICs are read through Proposition 6 and Eq. 14 (steady engagement, efficacy 1). The design advisor picks conditions and sampling times that maximise the determinant of the same Fisher information.</p>
+ <h2>What the parameters mean</h2>
+ <div class="scroll"><table class="tl"><thead><tr><th>Name</th><th>Plain meaning</th></tr></thead><tbody>
+ <tr><td>K*</td><td>Critical loss rate. Above it the population declines in the long run; below it a positive population persists.</td></tr>
+ <tr><td>Potency φ</td><td>Natural-log fold-change in effective antibiotic concentration at full engagement. φ = ln 4 means four-fold.</td></tr>
+ <tr><td>Efficacy θ</td><td>Factor by which the maximal killing rate is multiplied at full engagement and full antibiotic effect. θ = 1 means none.</td></tr>
+ <tr><td>Kinetics τ</td><td>Time constant (hours) with which the interaction builds up after the plant preparation is added.</td></tr>
+ <tr><td>Engagement e</td><td>Fraction (0 to 1) of the maximal effect of the plant preparation on the cell at a given time. It remembers past exposure.</td></tr>
+ <tr><td>Excess kill</td><td>How much lower the population is than it would be with no interaction, in log10 units.</td></tr>
+ <tr><td>Tolerant cells P</td><td>Non-replicating cells that are killed at a reduced rate (ζ times the hazard). Tolerance is distinct from resistance.</td></tr></tbody></table></div>
+ <h2>Internal consistency checks</h2><p class="sm">Each line recomputes a closed-form result of the manuscript numerically with the reference calibration.</p><ul id="chk" class="chk"></ul>
+</section>
+
+<section id="limits" class="tab">
+ <h1>Limitations</h1>
+ <div class="grid2"><div class="box"><h2>Model scope</h2><ul>
+ <li>Theoretical framework. The manuscript reports no experimental validation and no benchmarking against other interaction models; this website inherits that status.</li>
+ <li>One engagement function per mechanism; agents acting through different mechanisms need separate channels, which are not offered here.</li>
+ <li>Mean-field and diffusion descriptions need sufficiently large cell counts. Near eradication (below about one cell per well) the mean-field value is not meaningful.</li>
+ <li>The tolerant subpopulation is a structural assumption; strains with more complex heterogeneity would need more states.</li>
+ <li>Both agents decay at first order. Antibiotic depletion by bacteria (inoculum effect) belongs to the feedback extension and is not simulated here.</li>
+ <li>Many closed-form results (optimal delay, bounds on excess kill) hold only in the linear regime, far below carrying capacity.</li>
+ <li>The free-energy correspondences depend on physical assumptions that need independent support.</li></ul></div>
+ <div class="box"><h2>This website</h2><ul>
+ <li>The plant preparation X is treated as inactive on its own (no MIC of its own), which is the case that motivated the model.</li>
+ <li>Each agent is a single dose; growth-inhibition fractions are at their default of zero (purely lethal action). Later doses are not simulated.</li>
+ <li>The values loaded at the start are demonstration values reconstructed from the reference simulation figures. They are not fitted to laboratory data; enter your own values for your strain and agents.</li><li>The MIC you enter fixes the antibiotic potency through Eq. 13. Potency, efficacy, onset time and half-engagement concentration are either typed into the Simulator or estimated in the Estimate tab from your counts.</li><li>Estimation uses Gaussian errors on log10 counts (the large-count limit of the observation model), the mean-field model, Wald intervals, and fixed basic values (growth rate, MIC, killing rate, tolerance settings, Hill slopes, half-lives) unless the growth and killing rates are released. No hypothesis test is reported, because the standard chi-square approximation is invalid for this model and the bootstrap calibration is not run in the browser.</li><li>The design advisor is local: it depends on the assumed parameter values, uses a greedy D-optimal search over a fixed candidate set, and keeps sampling times at least T/12 apart (a rule added by this website).</li><li>Detection-limit counts are treated as censored with a one-sided penalty; the mean-field model is not meaningful below about ten cells per well.</li>
+ <li>Resistance settings (mutation probability, fold, transfer, cost, well volume) are illustrative and were not in the reference figures.</li>
+ <li>Stochastic replicates use tau-leaping, an approximation to the exact Markov chain.</li>
+ <li>Temperature is recorded in the report only; the model constants do not depend on it.</li><li>The dose series (0, 0.25, 0.5, 1 and 2 times your dose) and the delay scan (0 to about three onset times) are computed automatically from your inputs.</li>
+ <li>Results are a guideline for designing experiments, not a substitute for them.</li></ul></div></div>
+</section>
+
+<section id="reference" class="tab">
+ <h1>Reference simulations</h1>
+ <p>The demonstration values loaded in the simulator come from the reference simulations in the Simulations file. The table compares quantities read from those figures (approximate, read by eye) with the values this website computes when the <b>Reference simulation</b> preset is loaded (2 mg/L antibiotic and 2 mg/L plant preparation given together, 10⁶ CFU/mL, 24 h).</p>
+ <div class="scroll" id="reftab"></div>
+ <h2>Model constants used for the demonstration values</h2><div class="scroll" id="calt"></div>
+ <p class="sm">Constants not shown in a figure directly were obtained by matching the quantities above, and the match is reported rather than assumed.</p>
+</section>
+</main>
+<footer class="wrap sm">SYNERGY Simulator v3 · runs entirely in your browser; no data are sent anywhere.</footer>
+<script src="vendor/docx.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/analysis.js"></script>
+<script src="js/fit.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/export.js"></script>
+<script src="js/app.js"></script>
+<script src="js/estimate.js"></script>
+</body></html>

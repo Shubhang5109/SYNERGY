@@ -1,0 +1,84 @@
+'use strict';
+/* Inputs. [key, label, unit, min, max, default, group, advanced, help]
+   Defaults are the reference-simulation values (reconstructed from the reference figures: K* = 0.6739 /h, kappaA = 1 /h, CA = 2 mg/L,
+   hA = 2, phi = ln 4, theta = 2, tau = 3 h, Ce = 1 mg/L, he = 2, sigma = 0.04, rho = 0.2, zeta = 0, Kc = 1e9). They are demonstration values only. */
+const IN=[
+['g0','Growth rate without drug','1/h',1e-3,10,0.6739,'Strain',0,'Maximal replication rate of the untreated strain. Doubling time = ln 2 / rate.'],
+['N0','Starting inoculum','CFU/mL',1,1e12,1e6,'Strain',0,'Bacterial density at time 0.'],
+['mic','MIC of the antibiotic alone','mg/L',1e-6,1e6,2.8751,'Antibiotic',0,'Measured MIC without the plant preparation. It sets the antibiotic potency in the model (Eq. 13).'],
+['kA','Maximal killing rate of the antibiotic','1/h',0,100,1,'Antibiotic',0,'Killing rate at a very high antibiotic concentration. It must exceed the critical hazard K* for an MIC to exist.'],
+['a0','Antibiotic dose','mg/L',0,1e6,2,'Antibiotic',0,'Concentration added to the culture.'],
+['halfA','Antibiotic half-life','h',0.01,1e5,13.8629,'Antibiotic',0,'Time for the antibiotic concentration to halve in your medium.'],
+['x0','Plant preparation dose','mg/L',0,1e6,2,'Plant preparation',0,'Concentration of the extract, fraction or phytochemical added.'],
+['halfX','Preparation half-life','h',0.01,1e5,6.9315,'Plant preparation',0,'Time for the preparation concentration to halve. Unstable preparations lose their effect quickly.'],
+['Ce','Concentration for half-maximal engagement','mg/L',1e-6,1e6,1,'Plant preparation',0,'Preparation concentration at which half of the maximal interaction effect is reached.'],
+['fold','Potency: maximum fold-reduction of the antibiotic MIC','fold',0.01,1000,4,'Interaction',0,'1 = no potency interaction, above 1 = potentiation, below 1 = antagonism (equals e^φ).'],
+['th','Efficacy: multiplier of the maximal killing rate','',0.01,100,2,'Interaction',0,'1 = no efficacy interaction.'],
+['tau','Onset time of the interaction','h',0.05,200,3,'Interaction',0,'Time constant with which the interaction builds up after the preparation is added; about 2.3 times this value is needed to reach 90% of it.'],
+['tb','Delay of the antibiotic after the preparation','h',-200,200,0,'Timing',0,'0 = added together; positive = antibiotic added later; negative = antibiotic added first.'],
+['T','Read time','h',1,200,24,'Timing',0,'Duration of the simulated experiment.'],
+['hA','Antibiotic Hill slope','',0.1,10,2,'Curve shapes',1,'Steepness of the antibiotic dose-response curve.'],
+['he','Engagement slope','',0.1,10,2,'Curve shapes',1,'Steepness of engagement against preparation concentration.'],
+['sg','Entry into tolerance σ','1/h',0,10,0.04,'Tolerant subpopulation',1,'Rate at which replicating cells switch to the tolerant state.'],
+['rho','Return from tolerance ρ','1/h',1e-3,10,0.2,'Tolerant subpopulation',1,'Rate at which tolerant cells return to replication.'],
+['zeta','Tolerant relative hazard ζ (0 to below 1)','',0,0.999,0,'Tolerant subpopulation',1,'Tolerant cells are killed at ζ times the hazard of replicating cells.'],
+['Kc','Carrying capacity','CFU/mL',1e3,1e13,1e9,'Tolerant subpopulation',1,'Maximum culture density.'],
+['mu','Mutation probability per division','',0,1,1e-9,'Resistance (illustrative)',1,'Probability that a division produces a resistant mutant.'],
+['fR','Resistance fold','× MIC',0.01,1e6,8,'Resistance (illustrative)',1,'Factor by which the mutant raises the antibiotic half-effect concentration.'],
+['chi','Potentiation transfer to the mutant χ (0 to 1)','',0,1,0,'Resistance (illustrative)',1,'Fraction of the potency interaction that applies to the mutant.'],
+['cR','Mutant growth cost (0 to below 1)','',0,0.999,0,'Resistance (illustrative)',1,'Relative growth cost of the resistant mutant.'],
+['Om','Well volume Ω','mL',1e-6,1e6,0.2,'Resistance (illustrative)',1,'Volume of the culture; sets cell numbers for the stochastic runs and resistance.'],
+['nrep','Stochastic replicates','',0,20,5,'Simulation',1,'Number of stochastic runs drawn on the population graph.'],
+['seed','Random seed','',0,1e9,1,'Simulation',1,'Seed of the random number generator.'],
+['temp','Incubation temperature (recorded only)','°C',-20,120,35,'Simulation',1,'Written to the report; the model constants do not depend on it.']];
+const DEF={samples:'0, 0.5, 1, 2, 3, 4, 6, 8, 12, 24',nameA:'antibiotic',nameX:'plant preparation'};IN.forEach(m=>DEF[m[0]]=m[5]);
+const CONSTS=[['g0','Maximal replication rate g0','1/h'],['sg','Entry into tolerance sigma','1/h'],['rho','Return from tolerance rho','1/h'],['zeta','Tolerant relative hazard zeta',''],['Kc','Carrying capacity Kc','CFU/mL'],['kA','Antibiotic maximal hazard kappaA','1/h'],['CA','Antibiotic half-effect concentration CA (from the MIC, Eq. 13)','mg/L'],['hA','Antibiotic Hill slope hA',''],['phi','Potency phi = ln(fold)',''],['th','Efficacy theta',''],['tau','Onset time tau','h'],['Ce','Half-engagement concentration Ce','mg/L'],['he','Engagement slope he',''],['mu','Mutation probability mu',''],['fR','Resistance fold fR',''],['chi','Transfer chi',''],['cR','Mutant growth cost cR',''],['Om','Well volume Omega','mL']];
+function buildP(i){const P={kX:0,CX:100,hX:1};['g0','N0','kA','hA','he','sg','rho','zeta','Kc','Ce','th','tau','mu','fR','chi','cR','Om','nrep','seed','T','a0','x0','mic','temp','tb'].forEach(k=>P[k]=i[k]);
+ P.nrep=Math.round(P.nrep);const Ks=Kstar(P);P.CA=i.mic*Math.pow((P.kA-Ks)/Ks,1/P.hA);P.phi=Math.log(i.fold);P.tA=i.tb>=0?i.tb:0;P.tX=i.tb>=0?0:-i.tb;
+ P.la=Math.LN2/i.halfA;P.lx=Math.LN2/i.halfX;P.samples=i.samples||DEF.samples;P.nameA=(i.nameA||'antibiotic').slice(0,40);P.nameX=(i.nameX||'plant preparation').slice(0,40);return P;}
+function validate(i){const e=[];IN.forEach(m=>{const v=i[m[0]];if(!Number.isFinite(v)||v<m[3]||v>m[4])e.push(`${m[1]} must be a number between ${m[3]} and ${m[4]}.`);});
+ if(!e.length){if(i.N0>=i.Kc)e.push('Starting inoculum must be below the carrying capacity.');if(Math.abs(i.tb)>i.T)e.push('The delay cannot exceed the read time.');
+  const Ks=Kstar(i);if(!(i.kA>Ks))e.push('The maximal killing rate ('+f(i.kA)+' per h) must exceed the critical hazard K* ('+f(Ks)+' per h); otherwise the antibiotic cannot inhibit this strain and no MIC exists.');}return e;}
+function parseTimes(s,T){return [...new Set(String(s).split(/[\s,;]+/).map(parseFloat).filter(v=>Number.isFinite(v)&&v>=0&&v<=T))].sort((a,b)=>a-b);}
+function micAt(P,x,Ks){if(!(P.kA>Ks)||P.kX!==0||P.th<0.5)return NaN;const mic0=P.CA*Math.pow(Ks/(P.kA-Ks),1/P.hA),ei=H(x,P.Ce,P.he),Ph=Math.exp(P.phi*ei);
+ const fn=a=>{const o=H(a*Ph,P.CA,P.hA);return P.kA*o*(1+(P.th-1)*ei*o)-Ks;};let lo=0,hi=mic0;while(fn(hi)<0&&hi<1e9)hi*=2;if(fn(hi)<0)return NaN;
+ for(let i=0;i<200;i++){const m=(lo+hi)/2;fn(m)<0?lo=m:hi=m;}return(lo+hi)/2;}
+const L10=Math.LN10,cap=s=>s.charAt(0).toUpperCase()+s.slice(1),lg=(Q,i)=>Math.log(Math.max(Q.S[i]+Q.P[i],1e-300))/L10;
+function analyze(P){
+ const R=sim(P,P.phi,P.th),Z=sim(P,0,1),n=R.n,dt=R.dt,ek=new Float64Array(n+1),Ks=Kstar(P);let mx=0,tmx=0,T2=NaN;
+ for(let i=0;i<=n;i++){ek[i]=(lg(Z,i)-lg(R,i))*L10;if(ek[i]>mx){mx=ek[i];tmx=i*dt;}if(isNaN(T2)&&ek[i]>=2*L10)T2=i*dt;}
+ const mic0=P.mic,einf=H(P.x0,P.Ce,P.he),Phi=Math.exp(P.phi*einf),micX=micAt(P,P.x0,Ks);
+ const crossing=Q=>{let c=0,a=NaN,b=NaN;for(let i=0;i<n;i++)if(Q.K[i]>Ks){c++;if(isNaN(a))a=i*dt;b=i*dt;}return{dur:c*dt,first:a,last:b};};
+ let pe=0,tpe=0,pK=0,tpK=0,pKz=0,nmin=Infinity,tmin=0;for(let i=0;i<=n;i++){if(R.e[i]>pe){pe=R.e[i];tpe=i*dt;}if(R.K[i]>pK){pK=R.K[i];tpK=i*dt;}if(Z.K[i]>pKz)pKz=Z.K[i];const v=lg(R,i);if(v<nmin){nmin=v;tmin=i*dt;}}
+ const lt=P.lx*P.tau,ts=Math.abs(lt-1)<1e-9?P.tau:P.tau*Math.log(lt)/(lt-1),auec=Math.log(1+Math.pow(P.x0/P.Ce,P.he))/(P.lx*P.he);
+ const E=engage(P,P.x0,P.lx,Math.min(400,Math.max(60,20*P.tau)),0.01);let kp=0;E.forEach((v,i)=>{if(v>E[kp])kp=i;});
+ const iA=Math.min(n,Math.round(P.tA/dt)),res={P,R,Z,ek,Ks,mic0,micX,einf,Phi,mx,tmx,T2,pe,tpe,pK,tpK,pKz,ts,auec,tpk:P.x0>0?kp*0.01:NaN,nmin,tmin,K0:Z.K[iA],cr:crossing(R),cz:crossing(Z),n,dt,finObs:lg(R,n),finNull:lg(Z,n),ekT:ek[n]/L10,
+  Lo:resist(P,R,P.phi,P.th),Ln:resist(P,Z,0,1),reps:[]};
+ for(let r=0;r<P.nrep;r++)res.reps.push(stoch(P,R,P.seed+r));
+ res.times=parseTimes(P.samples,P.T);if(!res.times.length)res.times=[0,P.T];
+ res.table=res.times.map(t=>{const i=Math.min(n,Math.round(t/dt));return{t,a:R.a[i],x:R.x[i],e:R.e[i],Phi:Math.exp(P.phi*R.e[i]),K:R.K[i],S:Math.log10(Math.max(R.S[i],1e-300)),Pt:Math.log10(Math.max(R.P[i],1e-300)),N:lg(R,i),Nn:lg(Z,i),EK:ek[i]/L10};});
+ res.doseCurve=[];for(let k=0;k<=80;k++){const x=P.Ce*Math.pow(10,-2+4*k/80),m=micAt(P,x,Ks);res.doseCurve.push([x,m/mic0]);}res.xlo=P.Ce/100;res.xhi=P.Ce*100;
+ res.bif=[];for(let k=0;k<=60;k++){const K=1.25*Ks*k/60;res.bif.push([K,Math.max(0,1-G(P,K)/P.g0)]);}
+ const sm=Q=>Array.from({length:Math.floor(n/10)+1},(_,i)=>lg(Q,i*10)),base=P.x0>0?P.x0:P.Ce;
+ res.doses=[0,0.25,0.5,1,2].map(m=>{const x=base*m,p=Object.assign({},P,{x0:x}),Q=sim(p,p.phi,p.th),c=crossing(Q);return{m,x,y:sm(Q),fin:lg(Q,n),ek:lg(Z,n)-lg(Q,n),above:c.dur,e:H(x,P.Ce,P.he)};});
+ res.dmax=Math.min(P.T,Math.max(1,+(3*P.tau).toPrecision(2)));res.delay=[];
+ for(let k=0;k<=8;k++){const d=+(res.dmax*k/8).toFixed(4),p=Object.assign({},P,{tA:d,tX:0}),Q=sim(p,p.phi,p.th),Zd=sim(p,0,1),c=crossing(Q);res.delay.push({d,fin:lg(Q,n),ek:lg(Zd,n)-lg(Q,n),above:c.dur});}
+ res.best=res.delay.reduce((a,b)=>b.ek>a.ek?b:a,res.delay[0]);
+ const Rp=sim(P,P.phi,1),Re=sim(P,0,P.th);res.Kp=Rp.K;res.Ke=Re.K;res.ekPot=lg(Z,n)-lg(Rp,n);res.ekEff=lg(Z,n)-lg(Re,n);
+ res.checks=checks(P);res.ext=res.reps.filter(r=>r.ext).length;return res;}
+function interpret(r){const P=r.P,nA=P.nameA,nX=P.nameX,g=v=>f(v),h=v=>Number.isFinite(v)?f(v)+' h':'n/a',lf=Math.log10(1/P.Om),o=[],noX=P.x0<=0,noInt=P.phi===0&&P.th===1;
+ o.push(['Starting point',`Without drug the strain doubles every ${g(Math.LN2/P.g0)} h and has a critical hazard of K* = ${g(r.Ks)} per h: when the total loss rate stays above K* the population declines in the long run, and below it a positive population persists (Theorem 1). ${P.a0>0?`The ${nA} dose of ${g(P.a0)} mg/L is ${g(P.a0/P.mic)} times its MIC of ${g(P.mic)} mg/L. Added at ${g(P.tA)} h, it gives an initial hazard of ${g(r.K0)} per h, which is ${r.K0>r.Ks?'above':'below'} K*, so without any interaction the population would ${r.K0>r.Ks?'start to decline':'keep growing'}.`:`No ${nA} was added (dose 0).`}`]);
+ o.push([cap(nX)+': engagement and potentiation',noX?`No ${nX} was added (dose 0), so engagement stays at 0 and the result equals the interaction-null reference.`:`After ${nX} is added at ${g(P.tX)} h, engagement e(t) peaks at ${g(r.pe)} on a scale of 0 to 1, ${h(r.tpe-P.tX)} after the dose. The potency factor is exp(φ·e), so ${nA} acts as if it were up to ${g(Math.exp(P.phi*r.pe))}-fold ${P.phi>=0?'more':'less'} concentrated at that moment (the maximum possible is ${g(Math.exp(P.phi))}-fold at full engagement). At this dose the steady engagement would be ${g(r.einf)}, ${r.einf>0.9?'close to saturation, so a higher dose would add little':r.einf<0.3?'far from saturation, so a higher dose would raise engagement':'so engagement responds to the dose'}. Engagement needs about ${g(P.tau*Math.LN10)} h to reach 90% of its target (onset time ${g(P.tau)} h).`]);
+ o.push(['Loss hazard against the critical hazard',r.cr.dur>0?`With the interaction the hazard peaks at ${g(r.pK)} per h at ${h(r.tpK)} (${g(r.pKz)} per h at most without it) and exceeds K* for ${h(r.cr.dur)}, from ${h(r.cr.first)} to ${h(r.cr.last)}${r.cz.dur>0?`, against ${h(r.cz.dur)} without the interaction`:'; without the interaction it never exceeds K*'}. Because the agents decay, the hazard falls back below K* afterwards, and regrowth is then possible.`:`The hazard never exceeds K* (peak ${g(r.pK)} per h against K* = ${g(r.Ks)} per h), so this design does not reach an inhibitory level. Raising the antibiotic dose, the potency or efficacy interaction, or the preparation dose would raise the peak.`]);
+ o.push(['Potency versus efficacy',noInt?'Potency fold is 1 and efficacy is 1, so there is no interaction and the combination equals the reference.':`With potency first, the potency interaction alone (efficacy = 1) gives an excess kill of ${g(r.ekPot)} log10 at the read time, and adding the efficacy interaction brings the total to ${g(r.ekT)} log10 (an efficacy contribution of ${g(r.ekT-r.ekPot)} log10). This split depends on the order in which the two are applied; the hazard graph compares the four cases.`]);
+ const minT=r.nmin<lf?'fewer than one cell per well':g(r.nmin)+' log10 CFU/mL',reb=r.finObs-r.nmin;
+ o.push(['Population outcome',`At ${g(P.T)} h the population is ${g(r.finObs)} log10 CFU/mL with the interaction and ${g(r.finNull)} without it, an excess kill of ${g(r.ekT)} log10 units (largest: ${g(r.mx/L10)} at ${h(r.tmx)}). ${r.nmin<lf?`The mean-field population falls to ${minT} at ${h(r.tmin)}, below the resolution of one cell per well, so elimination is possible in a real well and the stochastic replicates show how often it occurs.`:reb>0.3?`The population falls to a minimum of ${minT} at ${h(r.tmin)} and then regrows by ${g(reb)} log10 units because the hazard drops below K*; a later dose, which is not simulated here, would be needed to keep it down.`:`The population reaches a minimum of ${minT} at ${h(r.tmin)}.`} ${Number.isFinite(r.T2)?'The 2-log10 excess-kill criterion is first met at '+h(r.T2)+'.':'The 2-log10 excess-kill criterion is not met within the read time.'} Excess kill is measured against the interaction-null reference; a 2-log decrease alone reflects the size of total killing and is not proof of synergy (Prop. 3).`]);
+ o.push(['Potency shift of the antibiotic MIC',Number.isFinite(r.micX)&&!noX?`If engagement were held at its steady value for ${g(P.x0)} mg/L of ${nX} (engagement ${g(r.einf)}, potentiation ${g(r.Phi)}-fold), the model MIC of ${nA} would change from ${g(r.mic0)} to ${g(r.micX)} mg/L, a ${g(r.mic0/r.micX)}-fold shift (FIC of the antibiotic ${g(r.micX/r.mic0)}; Prop. 6). This is the equilibrium value; it is reached only if ${nX} persists, so it is an upper bound for a decaying dose.`:'The equilibrium MIC shift is not defined for these settings.']);
+ const tb=P.tb,tk=r.tpk;let tim;
+ if(noX)tim='No preparation was added, so timing has no effect.';else{tim=`After a single ${nX} dose, engagement peaks ${h(tk)} later (closed form for the linear regime: t* = ${h(r.ts)}, Eq. 34). `+(tb<0?`${cap(nA)} is added ${h(-tb)} before ${nX}, so potentiation can begin only after ${nX} is added.`:tb===0?`${cap(nA)} is added together with ${nX}; engagement starts at zero, so no potentiation is available at first.`:`${cap(nA)} is added ${h(tb)} after ${nX}, which is ${Math.abs(tb-tk)<=0.25*tk?'close to':tb<tk?'earlier than':'later than'} the engagement peak.`)+` In the model a short antibiotic pulse is potentiated most when it coincides with peak engagement (Prop. 16). The full-model scan of delays from 0 to ${h(r.dmax)} gives the largest excess kill at ${h(r.best.d)} (${g(r.best.ek)} log10); it can differ from the engagement peak because the population keeps growing and ${nX} keeps decaying while ${nA} is withheld.`;}
+ o.push(['Timing',tim]);
+ const d=r.doses;o.push(['Preparation dose series',`With ${nX} at 0, ${g(d[1].x)}, ${g(d[2].x)}, ${g(d[3].x)} and ${g(d[4].x)} mg/L, the excess kill at ${g(P.T)} h is ${d.map(q=>g(q.ek)).join(', ')} log10, and the steady engagement is ${d.map(q=>g(q.e)).join(', ')}. ${d[4].ek-d[3].ek<0.05*Math.max(1,Math.abs(d[3].ek))?'Doubling the dose gains little here.':'Doubling the dose still increases the excess kill.'}`]);
+ o.push([cap(nX)+' stability',`The ${nX} half-life is ${g(Math.LN2/P.lx)} h. The area under the engagement curve for a single dose is ${g(r.auec)} h (Eq. 18); it is inversely proportional to the decay rate, so an unstable preparation delivers proportionally less engagement even with favourable potency parameters.`]);
+ if(P.nrep>0)o.push(['Stochastic replicates',`${r.ext} of ${P.nrep} stochastic replicates reached zero cells by ${g(P.T)} h. They use the same hazard as the mean-field curve and show the scatter in counts when few cells survive; they are a tau-leaping approximation of the Markov chain.`]);
+ o.push(['Resistance emergence',`The expected number of established resistant lineages is ${g(r.Lo)} with the interaction and ${g(r.Ln)} without it (probability of at least one: ${g(1-Math.exp(-r.Lo))} and ${g(1-Math.exp(-r.Ln))}; Eq. 29). These depend on the mutation probability (${g(P.mu)} per division), resistance fold (${g(P.fR)}), transfer χ (${g(P.chi)}), growth cost (${g(P.cR)}) and well volume (${g(P.Om)} mL), which you can change under Advanced.`]);
+ return o;}

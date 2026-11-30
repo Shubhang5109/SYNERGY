@@ -1,0 +1,17 @@
+{
+ "name": "synergy-simulator",
+ "version": "3.0.0",
+ "private": true,
+ "description": "SYNERGY Simulator v3: static website, no build step.",
+ "scripts": {
+  "test": "node tests/test-engine.js",
+  "test:ui": "node tests/smoke-ui.js",
+  "test:docx": "node tests/test-docx.js",
+  "test:fit": "node tests/test-fit.js"
+ },
+ "devDependencies": {
+  "jsdom": "^24.0.0",
+  "docx": "^8.5.0",
+  "jspdf": "^2.5.2"
+ }
+}

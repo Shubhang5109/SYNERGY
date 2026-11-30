@@ -1,0 +1,60 @@
+'use strict';
+const AUTH='Shubhang Jha, Rachana Yadav, Sandeep Kumar, Rachit Chaudhary, Deepa Khare';
+function reportData(r,inp,withImages){const P=r.P,g=v=>f(v),nA=P.nameA,nX=P.nameX,ex=[['Antibiotic name','',nA],['Plant preparation name','',nX]].concat(IN.filter(m=>!m[7]).map(m=>[m[1],m[2]||'-',g(inp[m[0]])])).concat([['Incubation temperature (recorded only)','deg C',g(P.temp)],['Sampling times','h',r.times.join(', ')]]);
+ const sum=[['Critical hazard K*','1/h',g(r.Ks)],['Model MIC of the antibiotic alone (entered)','mg/L',g(r.mic0)],['Model MIC with the preparation (steady engagement)','mg/L',g(r.micX)],['Potentiation at steady engagement','fold',g(r.Phi)],['Peak engagement (time)','- (h)',g(r.pe)+' ('+g(r.tpe)+')'],['Closed-form optimal delay t* (Eq. 34)','h',g(r.ts)],['Area under engagement curve (Eq. 18)','h',g(r.auec)],
+ ['Time hazard above K*, with interaction / null','h',g(r.cr.dur)+' / '+g(r.cz.dur)],['Final population, with interaction / null','log10 CFU/mL',g(r.finObs)+' / '+g(r.finNull)],['Minimum population (time)','log10 CFU/mL (h)',g(r.nmin)+' ('+g(r.tmin)+')'],['Excess kill at read time','log10',g(r.ekT)],['Maximum excess kill (time)','log10 (h)',g(r.mx/Math.LN10)+' ('+g(r.tmx)+')'],['Excess kill, potency only / potency and efficacy','log10',g(r.ekPot)+' / '+g(r.ekT)],['First time excess kill reaches 2 log10','h',g(r.T2)],['Best delay in the scan (excess kill)','h (log10)',g(r.best.d)+' ('+g(r.best.ek)+')'],['Resistance functional Lambda, with interaction / null','-',g(r.Lo)+' / '+g(r.Ln)]];
+ const cal=CONSTS.map(m=>[m[1],m[2]||'-',g(P[m[0]])]).concat([['Stochastic replicates','-',g(P.nrep)],['Random seed','-',g(P.seed)]]);
+ const head=['Time (h)','Antibiotic (mg/L)','Preparation (mg/L)','Engagement','Potency factor','Hazard (1/h)','log10 N, interaction','log10 N, null','Excess kill (log10)'],rows=r.table.map(t=>[t.t,t.a,t.x,t.e,t.Phi,t.K,t.N,t.Nn,t.EK].map(v=>g(v)));
+ return{title:'SYNERGY Simulation Report',sub:'Antibiotic-phytochemical interaction: '+nA+' with '+nX,auth:AUTH,date:new Date().toISOString().slice(0,10),ex,sum,cal,head,rows,interp:interpret(r),checks:r.checks.map(c=>[c[1]?'PASS':'FAIL',c[0],c[2]]),img:withImages?chartImages(r):[]};}
+function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+function buildCSV(r,inp){const rep=reportData(r,inp,false),q=v=>'"'+String(v).replace(/"/g,'""')+'"',L=['# SYNERGY Simulator v3 export ('+rep.date+')','# Section 1: inputs','Parameter,Unit,Value'];
+ rep.ex.forEach(x=>L.push(x.map(q).join(',')));L.push('','# Section 2: model constants used','Parameter,Unit,Value');rep.cal.forEach(x=>L.push(x.map(q).join(',')));
+ L.push('','# Section 3: summary readouts','Readout,Unit,Value');rep.sum.forEach(x=>L.push(x.map(q).join(',')));
+ L.push('','# Section 4: values at the sampling times',rep.head.map(q).join(','));rep.rows.forEach(x=>L.push(x.join(',')));
+ const R=r.R,Z=r.Z;L.push('','# Section 5: full trajectory (every 0.05 h)','t_h,S_cells_per_mL,P_cells_per_mL,N_cells_per_mL,e,potency_factor,K_per_h,antibiotic_mg_per_L,preparation_mg_per_L,N_null_cells_per_mL,K_null_per_h,excess_kill_ln');
+ for(let i=0;i<=R.n;i+=10)L.push([i*R.dt,R.S[i],R.P[i],R.S[i]+R.P[i],R.e[i],Math.exp(r.P.phi*R.e[i]),R.K[i],R.a[i],R.x[i],Z.S[i]+Z.P[i],Z.K[i],r.ek[i]].join(','));
+ L.push('','# Section 6: dose-sparing curve (preparation mg/L, MIC ratio)');r.doseCurve.forEach(x=>L.push(x.join(',')));
+ L.push('','# Section 7: delay scan (delay h, final log10 N, excess kill log10, hours above K*)');r.delay.forEach(x=>L.push([x.d,x.fin,x.ek,x.above].join(',')));
+ L.push('','# Section 8: preparation dose series (mg/L, final log10 N, excess kill log10, hours above K*)');r.doses.forEach(x=>L.push([x.x,x.fin,x.ek,x.above].join(',')));
+ r.reps.forEach((s,i)=>{L.push('','# Stochastic replicate '+(i+1)+' (t_h, log10 CFU/mL; -Infinity means zero cells)');s.t.forEach((t,k)=>L.push(t+','+s.y[k]));});
+ return L.join('\n');}
+const u8=d=>Uint8Array.from(atob(d.split(',')[1]),c=>c.charCodeAt(0));
+async function makeDocx(rep){const D=docx,F='Times New Roman',run=(t,o)=>new D.TextRun(Object.assign({text:String(t),font:F,size:24},o||{})),
+ par=(t,o,r)=>new D.Paragraph(Object.assign({children:[run(t,r)],spacing:{after:120}},o||{})),B={style:D.BorderStyle.SINGLE,size:6,color:'000000'},N={style:D.BorderStyle.NONE,size:0,color:'FFFFFF'};
+ const tbl=(head,rows,widths)=>new D.Table({width:{size:100,type:D.WidthType.PERCENTAGE},columnWidths:widths,rows:[head].concat(rows).map((row,ri,all)=>new D.TableRow({tableHeader:ri===0,children:row.map((c,ci)=>new D.TableCell({width:{size:widths[ci],type:D.WidthType.DXA},borders:{top:ri===0?B:N,bottom:ri===0||ri===all.length-1?B:N,left:N,right:N},margins:{top:40,bottom:40,left:60,right:60},
+  children:[new D.Paragraph({alignment:ci===0&&widths.length<5?D.AlignmentType.LEFT:D.AlignmentType.CENTER,children:[run(c,{size:ri===0?17:17,bold:ri===0})]})]}))}))});
+ const W3=[5200,1700,2460],W9=Array(9).fill(1040),ch=[];
+ if(rep.secs){let fn=0;ch.push(par(rep.title,{alignment:D.AlignmentType.CENTER},{size:32,bold:true}),par(rep.sub,{alignment:D.AlignmentType.CENTER},{italics:true}),par(rep.auth+' (SYNERGY model). Report generated by SYNERGY Simulator v3 on '+rep.date+'.',{alignment:D.AlignmentType.CENTER},{size:20}));
+  rep.secs.forEach(s=>{ch.push(par(s.h,{spacing:{before:240,after:120},keepNext:true},{bold:true}));s.items.forEach(it=>{if(it.p)ch.push(new D.Paragraph({alignment:D.AlignmentType.JUSTIFIED,spacing:{line:480,after:0},children:[run(it.p)]}));
+   else if(it.t){const n=it.t.head.length;ch.push(tbl(it.t.head,it.t.rows,Array(n).fill(Math.floor(9360/n))),par('',{spacing:{after:60}}));}
+   else if(it.img){fn++;ch.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,keepNext:true,children:[new D.ImageRun({data:u8(it.img.png),type:'png',transformation:{width:560,height:261}})]}),new D.Paragraph({alignment:D.AlignmentType.JUSTIFIED,spacing:{after:200},children:[run('Figure '+fn+'. '+it.img.title+'. ',{bold:true,size:20}),run(it.img.cap,{size:20})]}));}});});
+  ch.push(par('Estimates and designs are model-based: they follow from the SYNERGY framework and the values entered, are conditional on the stated assumptions, and are not experimental validation of any mechanism.',{alignment:D.AlignmentType.JUSTIFIED,spacing:{before:240}},{size:20,italics:true}));
+  return D.Packer.toBlob(new D.Document({creator:'SYNERGY Simulator',title:rep.title,sections:[{properties:{page:{size:{width:12240,height:15840},margin:{top:1440,bottom:1440,left:1440,right:1440}}},children:ch}]}));}
+ ch.push(par(rep.title,{alignment:D.AlignmentType.CENTER},{size:32,bold:true}),par(rep.sub,{alignment:D.AlignmentType.CENTER},{italics:true}),par(rep.auth+' (SYNERGY model). Report generated by SYNERGY Simulator v3 on '+rep.date+'.',{alignment:D.AlignmentType.CENTER},{size:20}));
+ const H=t=>par(t,{spacing:{before:240,after:120},keepNext:true},{bold:true});
+ ch.push(H('1. Inputs'),tbl(['Parameter','Unit','Value'],rep.ex,W3),H('2. Summary readouts'),tbl(['Readout','Unit','Value'],rep.sum,W3),H('3. Interpretation'));
+ rep.interp.forEach(i=>{ch.push(new D.Paragraph({alignment:D.AlignmentType.JUSTIFIED,spacing:{line:480,after:0},children:[run(i[0]+'. ',{bold:true}),run(i[1])]}));});
+ ch.push(H('4. Values at the sampling times'),tbl(rep.head,rep.rows,W9),H('5. Figures'));
+ rep.img.forEach((m,i)=>{ch.push(new D.Paragraph({alignment:D.AlignmentType.CENTER,keepNext:true,children:[new D.ImageRun({data:u8(m.png),type:'png',transformation:{width:560,height:261}})]}),new D.Paragraph({alignment:D.AlignmentType.JUSTIFIED,spacing:{after:200},children:[run('Figure '+(i+1)+'. '+m.title+'. ',{bold:true,size:20}),run(m.cap,{size:20})]}));});
+ ch.push(H('6. Model constants used'),tbl(['Constant','Unit','Value'],rep.cal,W3),H('7. Internal consistency checks'),tbl(['Result','Check','Detail'],rep.checks,[900,4800,3660]));
+ ch.push(par('Outputs are model predictions based on the SYNERGY framework and are intended as a guideline for experimental design. They are not experimental validation. The model constants are the values entered by the user; the antibiotic half-effect concentration is derived from the entered MIC (Eq. 13).',{alignment:D.AlignmentType.JUSTIFIED,spacing:{before:240}},{size:20,italics:true}));
+ const doc=new D.Document({creator:'SYNERGY Simulator',title:rep.title,sections:[{properties:{page:{size:{width:12240,height:15840},margin:{top:1440,bottom:1440,left:1440,right:1440}}},children:ch}]});return D.Packer.toBlob(doc);}
+const ASC={'φ':'phi','θ':'theta','τ':'tau','Φ':'Phi','κ':'kappa','σ':'sigma','ρ':'rho','ζ':'zeta','χ':'chi','μ':'mu','Ω':'Omega','Λ':'Lambda','₀':'0','₁₀':'10','⁻¹':'^-1','≥':'>=','≤':'<=','−':'-','–':'-','—':'-','≈':'~','∞':'inf','’':"'",'“':'"','”':'"','·':'.','…':'...'};
+const asc=s=>String(s).replace(/[^\x00-\x7F]/g,ch=>ASC[ch]!==undefined?ASC[ch]:(ch.charCodeAt(0)<256?ch:'?'));
+function makePdf(rep){const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),Wd=210,M=18,CW=Wd-2*M;let y=M;d.setFont('times','normal');
+ const room=h=>{if(y+h>297-M){d.addPage();y=M;}},T=(t,o)=>{o=o||{};d.setFont('times',o.b?'bold':(o.i?'italic':'normal'));d.setFontSize(o.s||11);const L=d.splitTextToSize(asc(t),CW),lh=(o.s||11)*0.46;L.forEach(l=>{room(lh);d.text(l,o.c?Wd/2:M,y,{align:o.c?'center':'left'});y+=lh;});y+=o.after==null?2:o.after;};
+ const tab=(head,rows,w,fs)=>{const tw=w.reduce((a,b)=>a+b,0),sc=CW/tw,cw=w.map(v=>v*sc);d.setFontSize(fs);const rowH=(r)=>Math.max(...r.map((c,i)=>d.splitTextToSize(asc(c),cw[i]-2).length))*fs*0.42+2;
+  const draw=(r,b)=>{const h=rowH(r);room(h+2);let x=M;d.setFont('times',b?'bold':'normal');r.forEach((c,i)=>{d.splitTextToSize(asc(c),cw[i]-2).forEach((l,k)=>d.text(l,x+1,y+3+k*fs*0.42,{align:'left'}));x+=cw[i];});y+=h;};
+  d.setLineWidth(0.3);d.line(M,y,M+CW,y);draw(head,true);d.line(M,y,M+CW,y);rows.forEach(r=>draw(r,false));d.line(M,y,M+CW,y);y+=4;};
+ if(rep.secs){let fn=0;T(rep.title,{b:1,s:18,c:1,after:1});T(rep.sub,{i:1,c:1,after:1});T(rep.auth+' (SYNERGY model). Report generated by SYNERGY Simulator v3 on '+rep.date+'.',{s:9,c:1,after:5});
+  rep.secs.forEach(s=>{T(s.h,{b:1,s:12});s.items.forEach(it=>{if(it.p)T(it.p,{s:10.5,after:3});else if(it.t){const n=it.t.head.length;tab(it.t.head,it.t.rows,Array(n).fill(1),n>5?7.5:9);}
+   else if(it.img){fn++;const h=CW*420/900;room(h+14);d.addImage(it.img.png,'PNG',M,y,CW,h);y+=h+2;T('Figure '+fn+'. '+it.img.title+'. '+it.img.cap,{s:9,after:4});}});});
+  T('Estimates and designs are model-based: they follow from the SYNERGY framework and the values entered, are conditional on the stated assumptions, and are not experimental validation of any mechanism.',{i:1,s:9});return d.output('blob');}
+ T(rep.title,{b:1,s:18,c:1,after:1});T(rep.sub,{i:1,c:1,after:1});T(rep.auth+' (SYNERGY model). Report generated by SYNERGY Simulator v3 on '+rep.date+'.',{s:9,c:1,after:5});
+ T('1. Inputs',{b:1,s:12});tab(['Parameter','Unit','Value'],rep.ex,[90,28,52],9);T('2. Summary readouts',{b:1,s:12});tab(['Readout','Unit','Value'],rep.sum,[90,28,52],9);
+ T('3. Interpretation',{b:1,s:12});rep.interp.forEach(i=>{T(i[0]+'. '+i[1],{s:10.5,after:3});});
+ T('4. Values at the sampling times',{b:1,s:12});tab(rep.head,rep.rows,Array(9).fill(1),7.5);
+ T('5. Figures',{b:1,s:12});rep.img.forEach((m,i)=>{const h=CW*420/900;room(h+14);d.addImage(m.png,'PNG',M,y,CW,h);y+=h+2;T('Figure '+(i+1)+'. '+m.title+'. '+m.cap,{s:9,after:4});});
+ T('6. Model constants used',{b:1,s:12});tab(['Constant','Unit','Value'],rep.cal,[90,28,52],9);T('7. Internal consistency checks',{b:1,s:12});tab(['Result','Check','Detail'],rep.checks,[14,100,56],8);
+ T('Outputs are model predictions based on the SYNERGY framework and are intended as a guideline for experimental design. They are not experimental validation. The model constants are the values entered by the user; the antibiotic half-effect concentration is derived from the entered MIC (Eq. 13).',{i:1,s:9});
+ return d.output('blob');}
